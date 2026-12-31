@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="cream">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>班表上傳小工具</title>
+<style>
+  /* ===== 四組主題（CSS 變數） ===== */
+  :root, html[data-theme="cream"]{
+    --bg:#fdf6e3; --bg2:#f7ead1; --card:#fffdf7; --ink:#4a3421; --ink-soft:#8a6d4f;
+    --accent:#b5762c; --accent-ink:#fff8ec; --line:#e3cfa5; --danger:#b3402e; --danger-bg:#fbe9e4;
+    --ok:#3e7d3a; --ok-bg:#e8f3e2; --chip:#f3e5c8; --input-bg:#fffdf7;
+  }
+  html[data-theme="night"]{
+    --bg:#2b211b; --bg2:#241b16; --card:#3a2d24; --ink:#f3e6d3; --ink-soft:#c9ab8a;
+    --accent:#d99a45; --accent-ink:#2b211b; --line:#5d4936; --danger:#ff9d8a; --danger-bg:#4d2c24;
+    --ok:#a8dba0; --ok-bg:#31452c; --chip:#4a3a2c; --input-bg:#33281f;
+  }
+  html[data-theme="sakura"]{
+    --bg:#fdf0f3; --bg2:#fbe3ea; --card:#fffafc; --ink:#5c2e3e; --ink-soft:#a06a7d;
+    --accent:#c4537d; --accent-ink:#fff5f8; --line:#efc3d2; --danger:#b3402e; --danger-bg:#fbe9e4;
+    --ok:#3e7d3a; --ok-bg:#e8f3e2; --chip:#f9dde7; --input-bg:#fffafc;
+  }
+  html[data-theme="sky"]{
+    --bg:#eef6fd; --bg2:#ddeefb; --card:#fbfdff; --ink:#274b63; --ink-soft:#6d93ab;
+    --accent:#2f7fb8; --accent-ink:#f2f9ff; --line:#bcd9ee; --danger:#b3402e; --danger-bg:#fbe9e4;
+    --ok:#2e7d4f; --ok-bg:#e2f3e8; --chip:#d9ecfa; --input-bg:#fbfdff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; background:linear-gradient(180deg,var(--bg),var(--bg2));
+    color:var(--ink); font-family:"PingFang TC","PingFang SC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    min-height:100vh; padding:14px 12px 48px;
+  }
+  .wrap{max-width:640px; margin:0 auto;}
+  header.top{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 2px 12px;}
+  h1{font-size:22px; margin:0; letter-spacing:.5px;}
+  h1 .sub{display:block; font-size:12px; color:var(--ink-soft); font-weight:normal; margin-top:2px;}
+  .theme-box{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--ink-soft); white-space:nowrap;}
+  .theme-box select{
+    font-size:14px; padding:7px 8px; border-radius:999px; border:2px solid var(--line);
+    background:var(--card); color:var(--ink);
+  }
+  .tabs{display:flex; gap:8px; margin-bottom:14px;}
+  .tab{
+    flex:1; padding:12px 0; text-align:center; font-size:16px; font-weight:700; cursor:pointer;
+    border-radius:999px; border:2px dashed var(--line); background:var(--card); color:var(--ink-soft);
+  }
+  .tab.active{background:var(--ink); color:var(--bg); border-style:solid; border-color:var(--ink);}
+  html[data-theme="night"] .tab.active{color:#2b211b;}
+  .card{
+    background:var(--card); border:2px solid var(--line); border-radius:20px;
+    padding:16px 14px; margin-bottom:14px; box-shadow:0 2px 0 var(--line);
+  }
+  label.flabel{display:block; font-size:14px; font-weight:700; margin:12px 0 6px;}
+  label.flabel:first-child{margin-top:0;}
+  .seg{display:flex; gap:8px;}
+  .seg button{
+    flex:1; padding:11px 0; font-size:15px; font-weight:700; border-radius:14px; cursor:pointer;
+    border:2px solid var(--line); background:var(--input-bg); color:var(--ink-soft);
+  }
+  .seg button.active{background:var(--accent); border-color:var(--accent); color:var(--accent-ink);}
+  select, input[type="date"], input[type="text"], textarea{
+    width:100%; font-size:16px; padding:11px 12px; border-radius:14px;
+    border:2px solid var(--line); background:var(--input-bg); color:var(--ink); font-family:inherit;
+  }
+  textarea{min-height:220px; line-height:1.55; resize:vertical;}
+  textarea.small{min-height:180px;}
+  .hall-wrap{position:relative;}
+  .hall-list{
+    position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:30; max-height:260px; overflow:auto;
+    background:var(--card); border:2px solid var(--line); border-radius:14px; box-shadow:0 8px 20px rgba(0,0,0,.12);
+  }
+  .hall-list div{padding:11px 12px; font-size:16px; cursor:pointer; border-bottom:1px dashed var(--line);}
+  .hall-list div:last-child{border-bottom:none;}
+  .hall-list div:active, .hall-list div:hover{background:var(--chip);}
+  .hall-list .none{color:var(--ink-soft); cursor:default;}
+  .hint{font-size:12.5px; color:var(--ink-soft); margin-top:6px; line-height:1.5;}
+  .btn{
+    display:block; width:100%; padding:14px 0; font-size:17px; font-weight:800; border:none; cursor:pointer;
+    border-radius:999px; background:var(--accent); color:var(--accent-ink); margin-top:14px; letter-spacing:1px;
+  }
+  .btn:disabled{opacity:.55;}
+  .btn.ghost{background:var(--card); color:var(--accent); border:2px solid var(--accent);}
+  .btn.small{width:auto; display:inline-block; padding:9px 18px; font-size:14px; margin-top:8px;}
+  .msg{border-radius:14px; padding:12px 14px; font-size:15px; line-height:1.6; margin-top:14px; display:none;}
+  .msg.ok{display:block; background:var(--ok-bg); color:var(--ok); border:2px solid var(--ok);}
+  .msg.err{display:block; background:var(--danger-bg); color:var(--danger); border:2px solid var(--danger);}
+  .badbox{
+    display:none; margin-top:12px; background:var(--danger-bg); border:2px dashed var(--danger);
+    border-radius:14px; padding:10px 12px; font-size:13.5px; color:var(--danger); line-height:1.7; word-break:break-all;
+  }
+  .badbox.show{display:block;}
+  .badbox b{display:block; margin-bottom:2px;}
+  .pv-title{font-size:15px; font-weight:800; margin:2px 0 8px;}
+  .pv-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+  table.pv{border-collapse:collapse; width:100%; font-size:12.5px; min-width:430px;}
+  table.pv th, table.pv td{border:1px solid var(--line); padding:4px 3px; text-align:center; white-space:nowrap;}
+  table.pv th{background:var(--chip); font-weight:700;}
+  table.pv td.hh{color:var(--ink-soft); background:var(--bg); font-size:11.5px;}
+  table.pv td.fill{font-weight:700;}
+  table.pv tr.total td{background:var(--chip); font-weight:800;}
+  .pv-sum{font-size:14px; margin-top:10px; line-height:1.7;}
+  .hidden{display:none !important;}
+  footer{text-align:center; font-size:12px; color:var(--ink-soft); margin-top:18px; line-height:1.7;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>📋 班表上傳小工具<span class="sub">交班表給萌萌，萌萌會核對後同步到雲端</span></h1>
+    <div class="theme-box">主題
+      <select id="themeSel" aria-label="主題">
+        <option value="cream">奶油黃</option>
+        <option value="night">深夜棕</option>
+        <option value="sakura">櫻花粉</option>
+        <option value="sky">晴空藍</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" id="tabSubmit">交班表</div>
+    <div class="tab" id="tabBlank">空白班表</div>
+  </div>
+
+  <!-- ===== 交班表 ===== -->
+  <section id="pageSubmit">
+    <div class="card">
+      <label class="flabel">平台</label>
+      <div class="seg" id="platformSeg">
+        <button type="button" data-p="探探">探探</button>
+        <button type="button" data-p="YOHO">YOHO</button>
+        <button type="button" data-p="PLAY ONE" class="active">PLAY ONE</button>
+      </div>
+
+      <label class="flabel" for="monthSel">歸屬月份</label>
+      <select id="monthSel"></select>
+
+      <label class="flabel" for="hallInput">廳別（打字可搜尋）</label>
+      <div class="hall-wrap">
+        <input type="text" id="hallInput" placeholder="點這裡選你的廳" autocomplete="off">
+        <div class="hall-list hidden" id="hallList"></div>
+      </div>
+      <div class="hint">選單裡沒有的廳代表還沒開放交班，請先跟萌萌確認喔。</div>
+
+      <label class="flabel" for="weekStart">這一週的週一日期</label>
+      <input type="date" id="weekStart">
+
+      <label class="flabel" for="rawText">貼上記事本班表</label>
+      <textarea id="rawText" placeholder="把 LINE 記事本裡的班表整段貼過來（當天、幾天或整週都可以）"></textarea>
+      <div class="hint">貼上後下面會先拆成逐小時讓你核對；紅字標出來的行是看不懂的，送出前記得檢查。</div>
+    </div>
+
+    <div class="card">
+      <div class="pv-title">送出前核對</div>
+      <div id="pvEmpty" class="hint">貼上記事本班表後，這裡會把班表拆成逐小時讓你先核對。</div>
+      <div class="pv-scroll"><table class="pv hidden" id="pvTable"></table></div>
+      <div class="pv-sum" id="pvSum"></div>
+      <div class="badbox" id="badBox"></div>
+      <button class="btn" id="sendBtn" type="button">送出班表</button>
+      <div class="msg" id="sendMsg"></div>
+      <button class="btn ghost hidden" id="copyRawBtn" type="button">複製班表原文（保底用）</button>
+    </div>
+  </section>
+
+  <!-- ===== 空白班表 ===== -->
+  <section id="pageBlank" class="hidden">
+    <div class="card">
+      <label class="flabel">平台</label>
+      <div class="seg" id="blankPlatformSeg">
+        <button type="button" data-p="探探">探探</button>
+        <button type="button" data-p="YOHO">YOHO</button>
+        <button type="button" data-p="PLAY ONE" class="active">PLAY ONE</button>
+      </div>
+      <label class="flabel" for="blankWeekStart">這一週的週一日期</label>
+      <input type="date" id="blankWeekStart">
+      <div class="hint">每週日先排下週的班，就把週一日期選下週一。PLAY ONE 的空白表會在 16:00 起的時段前面加上 💎。</div>
+      <button class="btn" id="genBlankBtn" type="button">產生空白班表</button>
+      <label class="flabel" for="blankOut">空白班表（記事本格式）</label>
+      <textarea id="blankOut" class="small" readonly placeholder="按上面按鈕產生"></textarea>
+      <button class="btn ghost" id="copyBlankBtn" type="button">複製空白班表</button>
+      <button class="btn ghost" id="dlBlankBtn" type="button">下載空白班表 (.txt)</button>
+    </div>
+  </section>
+
+  <footer>班表送出後由萌萌核對並同步到雲端，不用等審核。<br>如果送出失敗，先用「複製班表原文」把原文貼到 LINE 給萌萌，不會不見。</footer>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   設定區：部署 Apps Script 後，把下面這行的網址換成部署得到的
+   「網頁應用程式 URL」，存檔後重新上傳到 GitHub Pages 即可。
+   ================================================================ */
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxghSMd2BNZWy3M_hjRU1Y5UiqiWrioGmfMV11LSu0uPhEARbYd849JgFRmNO9mmfNn/exec";
+
+/* 廳別清單（顯示用）：來源＝現行工具 listcloudhalls（連動雲端分頁名、
+   已排除隱藏廳），2026-12-31 擷取。每月換雲端連結時要一併更新這裡
+   與 Apps Script 端的清單。 */
+const HALLS = {
+  "探探": {
+    "2026-12": ["心上人","零時相遇","星瀾之上","銀河築夢","拾光未眠","柒號客廳","溫情如故","琥珀之月","聽雨閣"],
+    "2027-01": ["心上人","零時相遇","星瀾之上","銀河築夢","拾光未眠","柒號客廳","溫情如故","琥珀之月","聽雨閣"]
+  },
+  "YOHO": {
+    "2026-12": ["星辰心語","微光星河","陌聲人","晨星絮語","星河呢喃","聲海之境2","海棠未眠2","心光韻藏3","談笑瘋聲4","一聲所愛4","日曜星河4","墨語清歡7","流水聲8","銀河星域8","陌聲人.留聲8","枕邊私語9","銀河幻境11","呼瘋喚語11","心樂園11","晚星織語12","戀習生12"],
+    "2027-01": ["星辰心語","微光星河","陌聲人","晨星絮語","星河呢喃","聲海之境2","心光韻藏3","談笑瘋聲4","一聲所愛4","日曜星河4","墨語清歡7","流水聲8","銀河星域8","陌聲人.留聲8","枕邊私語9","銀河幻境11","呼瘋喚語11","心樂園11","晚星織語12","戀習生12"]
+  },
+  "PLAY ONE": {
+    "2026-12": ["唯你例外","日落時分","花嶼之森","偏愛局","轻声入梦","銀河星願","心之局","聲息"],
+    "2027-01": ["唯你例外","日落時分","花嶼之森","偏愛局","轻声入梦","銀河星願","心之局","聲息"]
+  }
+};
+const PLATFORMS = ["探探", "YOHO", "PLAY ONE"];
+
+// === PARSER START ===
+/* 記事本班表解析：A–L 每兩小時一班，拆成逐小時。
+   規則（與現行工具內建解析一致）：
+   - 行首 💎 忽略（PLAY ONE 獎金標記）。
+   - 拆班以斜線分段：段落若帶明確時段（如「曜雪17-18/」），以時段數字
+     決定前／後小時；沒帶時段的段落依左右位置補進剩下的小時。
+   - 只有名字沒有時段＝整班兩小時；單一名字＋單一時段＝只填該小時。 */
+const SLOT_RE = /^💎?\s*(\d{1,2}):00-\d{1,2}:00\s*[\(（]\s*([A-L])\s*[\)）]\s*(.*)$/u;
+const DAY_RE = /^週([一二三四五六日])\s+(\d{1,2}\/\d{1,2})\s*$/;
+const WEEKDAY_IDX = { "一": 0, "二": 1, "三": 2, "四": 3, "五": 4, "六": 5, "日": 6 };
+
+function parseSegment(seg) {
+  seg = (seg || "").trim();
+  if (!seg) return null;
+  const m = seg.match(/(\d{1,2})-(\d{1,2})\s*$/);
+  if (m) return { name: seg.slice(0, m.index).trim(), hour: parseInt(m[1], 10) };
+  return { name: seg, hour: null };
+}
+
+/* 回傳 [前一小時的名字, 後一小時的名字]，空字串代表沒人 */
+function slotHours(entry, startHour) {
+  entry = (entry || "").trim();
+  if (!entry) return ["", ""];
+  const parts = entry.split("/");
+  if (parts.length === 2) {
+    const segs = [parseSegment(parts[0]), parseSegment(parts[1])];
+    const out = ["", ""];
+    const placed = [false, false];
+    segs.forEach((s, i) => {
+      if (s && s.hour !== null && (s.hour === startHour || s.hour === startHour + 1)) {
+        out[s.hour - startHour] = s.name;
+        placed[i] = true;
+      }
+    });
+    let free = [0, 1].filter(h => !out[h]);
+    segs.forEach((s, i) => {
+      if (s && !placed[i] && free.length) out[free.shift()] = s.name;
+    });
+    return out;
+  }
+  if (parts.length > 2) return null; // 超過一段斜線，看不懂
+  const s = parseSegment(parts[0]);
+  if (!s) return ["", ""];
+  if (s.hour === null) return [s.name, s.name];
+  if (s.hour === startHour) return [s.name, ""];
+  if (s.hour === startHour + 1) return ["", s.name];
+  return [s.name, s.name];
+}
+
+/* 解析整段文字。回傳 { days:[{weekday, dateLabel, hours:[24], totalHours}],
+   badLines:[{day, line}], totalHours } */
+function parseSchedule(raw) {
+  const lines = String(raw || "").split(/\r?\n/);
+  const days = [];
+  const badLines = [];
+  let cur = null;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const dm = line.match(DAY_RE);
+    if (dm) {
+      cur = { weekday: "週" + dm[1], weekdayIdx: WEEKDAY_IDX[dm[1]], dateLabel: dm[2], hours: new Array(24).fill(""), totalHours: 0 };
+      days.push(cur);
+      continue;
+    }
+    if (!cur) continue; // 第一天標題之前的行（例如廳名）先略過，不算失敗
+    if (/^[（(]整日空白[）)]$/.test(line)) continue;
+    const sm = line.match(SLOT_RE);
+    if (sm) {
+      const start = parseInt(sm[1], 10);
+      const pair = slotHours(sm[3], start);
+      if (pair === null || start < 0 || start > 22) {
+        badLines.push({ day: cur.dateLabel, line });
+      } else {
+        cur.hours[start] = pair[0];
+        cur.hours[start + 1] = pair[1];
+      }
+      continue;
+    }
+    badLines.push({ day: cur.dateLabel, line });
+  }
+  let total = 0;
+  days.forEach(d => {
+    d.totalHours = d.hours.filter(h => h).length;
+    total += d.totalHours;
+  });
+  days.sort((a, b) => a.weekdayIdx - b.weekdayIdx);
+  return { days, badLines, totalHours: total };
+}
+// === PARSER END ===
+
+/* 空白班表產生：每週 7 天、A–L 兩小時一班；PLAY ONE 版 16:00 起行首加 💎 */
+const SLOT_LABELS = ["00:00-02:00(A)","02:00-04:00(B)","04:00-06:00(C)","06:00-08:00(D)",
+  "08:00-10:00(E)","10:00-12:00 (F)","12:00-14:00(G)","14:00-16:00(H)",
+  "16:00-18:00( I )","18:00-20:00(J)","20:00-22:00(K)","22:00-24:00(L)"];
+const WEEKDAY_NAMES = ["週一","週二","週三","週四","週五","週六","週日"];
+function fmtMD(d) { return (d.getMonth() + 1) + "/" + d.getDate(); }
+function generateBlank(platform, mondayDate) {
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(mondayDate.getTime());
+    d.setDate(d.getDate() + i);
+    out.push(WEEKDAY_NAMES[i] + " " + fmtMD(d));
+    SLOT_LABELS.forEach((label, si) => {
+      const diamond = platform === "PLAY ONE" && si >= 8 ? "💎" : "";
+      out.push(diamond + label);
+    });
+    out.push("");
+  }
+  return out.join("\n").trim() + "\n";
+}
+
+/* ================= UI ================= */
+const $ = id => document.getElementById(id);
+const state = { platform: "PLAY ONE", month: "", hall: "", blankPlatform: "PLAY ONE" };
+
+/* 主題 */
+const THEMES = ["cream", "night", "sakura", "sky"];
+function applyTheme(t) {
+  if (!THEMES.includes(t)) t = "cream";
+  document.documentElement.setAttribute("data-theme", t);
+  $("themeSel").value = t;
+  try { localStorage.setItem("schedule-theme", t); } catch (e) {}
+}
+applyTheme((() => { try { return localStorage.getItem("schedule-theme") || "cream"; } catch (e) { return "cream"; } })());
+$("themeSel").addEventListener("change", e => applyTheme(e.target.value));
+
+/* 分頁 */
+function showPage(which) {
+  $("pageSubmit").classList.toggle("hidden", which !== "submit");
+  $("pageBlank").classList.toggle("hidden", which !== "blank");
+  $("tabSubmit").classList.toggle("active", which === "submit");
+  $("tabBlank").classList.toggle("active", which === "blank");
+}
+$("tabSubmit").addEventListener("click", () => showPage("submit"));
+$("tabBlank").addEventListener("click", () => showPage("blank"));
+
+/* 平台切換（共用邏輯） */
+function wireSeg(segId, key, onChange) {
+  const seg = $(segId);
+  seg.querySelectorAll("button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      seg.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state[key] = btn.dataset.p;
+      if (onChange) onChange();
+    });
+  });
+}
+wireSeg("platformSeg", "platform", () => { fillMonths(); fillHallList(""); state.hall = ""; $("hallInput").value = ""; });
+wireSeg("blankPlatformSeg", "blankPlatform", null);
+
+/* 月份選單：依平台×現有清單的月份 */
+function fillMonths() {
+  const sel = $("monthSel");
+  const months = Object.keys(HALLS[state.platform] || {});
+  sel.innerHTML = "";
+  months.forEach(m => {
+    const o = document.createElement("option");
+    o.value = m; o.textContent = m.replace("-", " 年 ") + " 月";
+    sel.appendChild(o);
+  });
+  // 預設選最接近今天的月份
+  const now = new Date();
+  const cur = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+  state.month = months.includes(cur) ? cur : months[months.length - 1];
+  sel.value = state.month;
+}
+$("monthSel").addEventListener("change", e => { state.month = e.target.value; state.hall = ""; $("hallInput").value = ""; fillHallList(""); });
+
+/* 廳別可搜尋下拉 */
+function currentHalls() { return (HALLS[state.platform] || {})[state.month] || []; }
+function fillHallList(filter) {
+  const list = $("hallList");
+  const halls = currentHalls().filter(h => !filter || h.includes(filter));
+  list.innerHTML = "";
+  if (!halls.length) {
+    const d = document.createElement("div");
+    d.className = "none"; d.textContent = "找不到這個廳，請跟萌萌確認";
+    list.appendChild(d);
+  } else {
+    halls.forEach(h => {
+      const d = document.createElement("div");
+      d.textContent = h;
+      d.addEventListener("click", () => {
+        state.hall = h; $("hallInput").value = h;
+        list.classList.add("hidden");
+      });
+      list.appendChild(d);
+    });
+  }
+}
+$("hallInput").addEventListener("focus", () => { fillHallList($("hallInput").value.trim()); $("hallList").classList.remove("hidden"); });
+$("hallInput").addEventListener("input", () => {
+  const v = $("hallInput").value.trim();
+  state.hall = currentHalls().includes(v) ? v : "";
+  fillHallList(v); $("hallList").classList.remove("hidden");
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest(".hall-wrap")) $("hallList").classList.add("hidden");
+});
+
+/* 日期預設：本週一 */
+function mondayOf(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const dow = (x.getDay() + 6) % 7;
+  x.setDate(x.getDate() - dow);
+  return x;
+}
+function toISODate(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+$("weekStart").value = toISODate(mondayOf(new Date()));
+$("blankWeekStart").value = toISODate(mondayOf(new Date()));
+
+/* 即時預覽 */
+function renderPreview() {
+  const raw = $("rawText").value;
+  const table = $("pvTable"), sum = $("pvSum"), bad = $("badBox");
+  if (!raw.trim()) {
+    table.classList.add("hidden"); $("pvEmpty").classList.remove("hidden");
+    sum.textContent = ""; bad.classList.remove("show"); bad.innerHTML = "";
+    return;
+  }
+  const res = parseSchedule(raw);
+  $("pvEmpty").classList.add("hidden");
+  if (!res.days.length) {
+    table.classList.add("hidden");
+    sum.textContent = "還看不到日期，請確認有貼上「週一 12/28」這種日期行。";
+  } else {
+    table.classList.remove("hidden");
+    let html = "<tr><th>時段</th>" + res.days.map(d => "<th>" + d.weekday + "<br>" + d.dateLabel + "</th>").join("") + "</tr>";
+    for (let h = 0; h < 24; h++) {
+      html += "<tr><td class='hh'>" + String(h).padStart(2, "0") + "-" + String(h + 1).padStart(2, "0") + "</td>" +
+        res.days.map(d => {
+          const v = d.hours[h];
+          return "<td class='" + (v ? "fill" : "") + "'>" + (v ? escapeHtml(v) : "·") + "</td>";
+        }).join("") + "</tr>";
+    }
+    html += "<tr class='total'><td>日時數</td>" + res.days.map(d => "<td>" + d.totalHours + "</td>").join("") + "</tr>";
+    table.innerHTML = html;
+    sum.textContent = "共 " + res.days.length + " 天、總時數 " + res.totalHours + " 小時。確認沒問題就可以按「送出班表」。";
+  }
+  if (res.badLines.length) {
+    bad.classList.add("show");
+    bad.innerHTML = "<b>⚠️ 有 " + res.badLines.length + " 行看不懂（不會一起送出解析結果，請檢查原文）：</b>" +
+      res.badLines.map(b => escapeHtml(b.day + "：" + b.line)).join("<br>");
+  } else {
+    bad.classList.remove("show"); bad.innerHTML = "";
+  }
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+$("rawText").addEventListener("input", renderPreview);
+
+/* 送出：POST 到 Apps Script，HTTP 200 且回應 ok:true 才算成功 */
+$("sendBtn").addEventListener("click", async () => {
+  const msg = $("sendMsg");
+  msg.className = "msg"; msg.textContent = "";
+  $("copyRawBtn").classList.add("hidden");
+  const raw = $("rawText").value.trim();
+  const fail = text => {
+    msg.className = "msg err";
+    msg.textContent = text;
+    $("copyRawBtn").classList.remove("hidden");
+  };
+  if (!state.hall) { fail("請先從選單選好你的廳別喔（打字找到後要點一下選單裡的廳名）。"); return; }
+  if (!$("weekStart").value) { fail("請選這一週的週一日期。"); return; }
+  if (!raw) { fail("還沒有貼上班表喔。"); return; }
+  const res = parseSchedule(raw);
+  if (!res.days.length) { fail("班表裡看不到日期行，請確認貼的是記事本班表（要有「週一 12/28」這種行）。"); return; }
+  if (APPS_SCRIPT_URL === "PASTE_APPS_SCRIPT_URL_HERE") {
+    fail("收件網址還沒設定好，請先把班表原文複製起來貼到 LINE 給萌萌，不會不見。");
+    return;
+  }
+  const btn = $("sendBtn");
+  btn.disabled = true; btn.textContent = "送出中…";
+  try {
+    const resp = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        platform: state.platform,
+        month: state.month,
+        hallName: state.hall,
+        weekStart: $("weekStart").value,
+        rawText: raw
+      })
+    });
+    const data = await resp.json().catch(() => null);
+    if (resp.status === 200 && data && data.ok === true) {
+      msg.className = "msg ok";
+      msg.textContent = "送出成功！這筆班表已收下，萌萌核對後會直接同步到雲端，不用等審核。";
+    } else {
+      fail("送出沒有成功" + (data && data.error ? "：" + data.error : "") + "。請把班表原文複製起來貼到 LINE 給萌萌。");
+    }
+  } catch (e) {
+    fail("送出時連不上收件箱。請把班表原文複製起來貼到 LINE 給萌萌，不會不見。");
+  } finally {
+    btn.disabled = false; btn.textContent = "送出班表";
+  }
+});
+$("copyRawBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("rawText").value); $("copyRawBtn").textContent = "已複製 ✓"; }
+  catch (e) { $("rawText").select(); document.execCommand("copy"); $("copyRawBtn").textContent = "已複製 ✓"; }
+  setTimeout(() => { $("copyRawBtn").textContent = "複製班表原文（保底用）"; }, 2000);
+});
+
+/* 空白班表 */
+$("genBlankBtn").addEventListener("click", () => {
+  const v = $("blankWeekStart").value;
+  if (!v) { alert("請先選週一日期"); return; }
+  const parts = v.split("-").map(Number);
+  const monday = new Date(parts[0], parts[1] - 1, parts[2]);
+  $("blankOut").value = generateBlank(state.blankPlatform, monday);
+});
+async function copyText(text, btn, doneText) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  const old = btn.textContent; btn.textContent = doneText;
+  setTimeout(() => { btn.textContent = old; }, 2000);
+}
+$("copyBlankBtn").addEventListener("click", e => {
+  if (!$("blankOut").value) { alert("先按「產生空白班表」"); return; }
+  copyText($("blankOut").value, e.target, "已複製 ✓");
+});
+$("dlBlankBtn").addEventListener("click", () => {
+  if (!$("blankOut").value) { alert("先按「產生空白班表」"); return; }
+  const blob = new Blob([$("blankOut").value], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "空白班表-" + state.blankPlatform + "-" + $("blankWeekStart").value + ".txt";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+/* 初始化 */
+fillMonths();
+fillHallList("");
+renderPreview();
+</script>
+</body>
+</html>
